@@ -876,14 +876,27 @@ const EventDetail = {
       const location  = e.location || '';
       const homeAway  = e.homeAway === 'home' ? '後攻' : '先攻';
 
-      function mLabel(id) {
+      function mShort(id) {
         if (!id) return '―';
         if (id.startsWith('guest_')) {
           const g = (e.guests||[]).find(x=>x.id===id);
-          return g ? (g.fullName || g.name) : id;
+          return g ? g.name : id;
         }
         const m = store.getMember(id);
-        return m ? (m.name || m.shortName || '') : id;
+        return m ? (m.shortName || m.name || '') : id;
+      }
+      function mFull(id) {
+        if (!id) return '';
+        if (id.startsWith('guest_')) {
+          const g = (e.guests||[]).find(x=>x.id===id);
+          return g ? (g.fullName || '') : '';
+        }
+        const m = store.getMember(id);
+        return m ? (m.name || '') : '';
+      }
+      function mLabel(id) {
+        const s = mShort(id), f = mFull(id);
+        return (s && f && s !== f) ? `${s}（${f}）` : (f || s || '―');
       }
       function mInfo(id) {
         if (!id) return '';
@@ -899,29 +912,50 @@ const EventDetail = {
         return POSITIONS.find(p=>p.code===code)?.label || code || '―';
       }
 
-      // ベンチメンバー (打順未登録)
-      const starterIds = new Set(rows.map(r=>r.memberId));
+      // ベンチメンバー (打順未登録の参加メンバー)
+      const starterIds = new Set(rows.map(r=>r.memberId).filter(Boolean));
       if (fp) starterIds.add(fp);
-      const bench = [...(e.attendance||[]).filter(a=>a.status==='present').map(a=>a.memberId), ...(e.guests||[]).map(g=>g.id)]
-        .filter(id => id && !starterIds.has(id))
-        .map(id => ({ id, label: mLabel(id), info: mInfo(id) }));
 
-      const orderRows = rows.map(r => `
-        <tr>
+      // 出欠「参加」のメンバーID。未登録なら全選手を対象にする
+      const presentAttIds = (e.attendance||[]).filter(a=>a.status==='present').map(a=>a.memberId);
+      const memberIds = presentAttIds.length > 0
+        ? presentAttIds
+        : store.members.filter(m=>(m.type||'player')==='player').map(m=>m.id);
+
+      const benchIds = [
+        ...memberIds,
+        ...(e.guests||[]).map(g=>g.id)
+      ].filter(id => id && !starterIds.has(id));
+
+      // 重複除去
+      const bench = [...new Set(benchIds)].map(id => ({ id, label: mLabel(id), info: mInfo(id) }));
+
+      const orderRows = rows.map(r => {
+        const short = mShort(r.memberId), full = mFull(r.memberId);
+        const nameHtml = (short && full && short !== full)
+          ? `<span class="short">${short}</span><span class="full">${full}</span>`
+          : `<span class="short">${full || short || '―'}</span>`;
+        return `<tr>
           <td class="order">${r.order}</td>
           <td class="pos">${posLabel2(r.position)}</td>
-          <td class="name">${mLabel(r.memberId)}</td>
+          <td class="name">${nameHtml}</td>
           <td class="info">${mInfo(r.memberId)}</td>
           ${slot.useDP ? `<td class="dp">${r.isDP?'●':''}</td>` : ''}
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
 
-      const fpRow = slot.useDP && fp ? `
-        <tr class="fp-row">
+      const fpRow = slot.useDP && fp ? (() => {
+        const short = mShort(fp), full = mFull(fp);
+        const nameHtml = (short && full && short !== full)
+          ? `<span class="short">${short}</span><span class="full">${full}</span>`
+          : `<span class="short">${full || short || '―'}</span>`;
+        return `<tr class="fp-row">
           <td colspan="2" style="text-align:center;font-weight:bold;color:#92400e">FP</td>
-          <td>${mLabel(fp)}</td>
+          <td>${nameHtml}</td>
           <td>${mInfo(fp)} ${posLabel2(fpPos)}</td>
           <td></td>
-        </tr>` : '';
+        </tr>`;
+      })() : '';
 
       const benchHtml = bench.length ? `
         <div class="bench">
@@ -944,7 +978,9 @@ const EventDetail = {
   tr:nth-child(even) td{background:#f8f9fa}
   .order{width:28px;text-align:center;font-weight:bold;color:#1e3a5f;font-size:14px}
   .pos{width:72px;color:#374151}
-  .name{font-weight:bold;font-size:13px}
+  .name{font-weight:bold}
+  .short{display:block;font-size:13px;font-weight:bold}
+  .full{display:block;font-size:10px;color:#6b7280;font-weight:normal}
   .info{font-size:10px;color:#6b7280}
   .dp{width:32px;text-align:center}
   .fp-row td{background:#fef3c7!important}
