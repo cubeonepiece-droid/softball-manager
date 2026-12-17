@@ -883,7 +883,7 @@ const EventDetail = {
           return g ? g.name : id;
         }
         const m = store.getMember(id);
-        return m ? (m.shortName || '') : id;
+        return m ? (m.shortName || m.name || '') : id;
       }
       function mFull(id) {
         if (!id) return '';
@@ -920,7 +920,7 @@ const EventDetail = {
       // 欠席者IDセット
       const absentIds = new Set((e.attendance||[]).filter(a=>a.status==='absent').map(a=>a.memberId));
       // 全選手メンバー（欠席除く）+ ゲスト からスターターを除いたものをベンチとする
-      const allPlayerIds = store.members.filter(m=>(m.type||'player')==='player' && !absentIds.has(m.id)).map(m=>m.id);
+      const allPlayerIds = Array.from(store.members).filter(m=>(m.type||'player')==='player' && !absentIds.has(m.id)).map(m=>m.id);
       const benchIds = [
         ...allPlayerIds,
         ...(e.guests||[]).map(g=>g.id)
