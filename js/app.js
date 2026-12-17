@@ -883,20 +883,21 @@ const EventDetail = {
           return g ? g.name : id;
         }
         const m = store.getMember(id);
-        return m ? (m.shortName || m.name || '') : id;
+        return m ? (m.shortName || '') : id;
       }
       function mFull(id) {
         if (!id) return '';
         if (id.startsWith('guest_')) {
           const g = (e.guests||[]).find(x=>x.id===id);
-          return g ? (g.fullName || '') : '';
+          return g ? (g.fullName || g.name || '') : '';
         }
         const m = store.getMember(id);
         return m ? (m.name || '') : '';
       }
       function mLabel(id) {
         const s = mShort(id), f = mFull(id);
-        return (s && f && s !== f) ? `${s}（${f}）` : (f || s || '―');
+        if (s && f && s !== f) return `${s}（${f}）`;
+        return f || s || '―';
       }
       function mInfo(id) {
         if (!id) return '';
@@ -916,14 +917,10 @@ const EventDetail = {
       const starterIds = new Set(rows.map(r=>r.memberId).filter(Boolean));
       if (fp) starterIds.add(fp);
 
-      // 出欠「参加」のメンバーID。未登録なら全選手を対象にする
-      const presentAttIds = (e.attendance||[]).filter(a=>a.status==='present').map(a=>a.memberId);
-      const memberIds = presentAttIds.length > 0
-        ? presentAttIds
-        : store.members.filter(m=>(m.type||'player')==='player').map(m=>m.id);
-
+      // 全選手メンバー + ゲスト からスターターを除いたものをベンチとする
+      const allPlayerIds = store.members.filter(m=>(m.type||'player')==='player').map(m=>m.id);
       const benchIds = [
-        ...memberIds,
+        ...allPlayerIds,
         ...(e.guests||[]).map(g=>g.id)
       ].filter(id => id && !starterIds.has(id));
 
