@@ -862,6 +862,112 @@ const EventDetail = {
       const m = store.getMember(id);
       return memberShortName(m);
     }
+    function printLineup() {
+      const e = ev.value;
+      if (!e) return;
+      const slot = lineups.value[activeLineupIdx.value];
+      const rows = (slot?.lineup || []).filter(r => r.memberId);
+      const fp   = slot?.fpMemberId;
+      const fpPos = slot?.fpPosition;
+
+      const teamName  = store.teamName;
+      const opponent  = e.opponent || '相手チーム';
+      const dateStr   = e.date || '';
+      const location  = e.location || '';
+      const homeAway  = e.homeAway === 'home' ? '後攻' : '先攻';
+
+      function mLabel(id) {
+        if (!id) return '―';
+        if (id.startsWith('guest_')) {
+          const g = (e.guests||[]).find(x=>x.id===id);
+          return g ? (g.fullName || g.name) : id;
+        }
+        const m = store.getMember(id);
+        return m ? (m.name || m.shortName || '') : id;
+      }
+      function mInfo(id) {
+        if (!id) return '';
+        if (id.startsWith('guest_')) {
+          const g = (e.guests||[]).find(x=>x.id===id);
+          if (!g) return '';
+          return [g.grade?g.grade+'年':'', g.number?'#'+g.number:''].filter(Boolean).join(' ');
+        }
+        const m = store.getMember(id);
+        return m ? [(m.grade?m.grade+'年':''), (m.number?'#'+m.number:'')].filter(Boolean).join(' ') : '';
+      }
+      function posLabel2(code) {
+        return POSITIONS.find(p=>p.code===code)?.label || code || '―';
+      }
+
+      // ベンチメンバー (打順未登録)
+      const starterIds = new Set(rows.map(r=>r.memberId));
+      if (fp) starterIds.add(fp);
+      const bench = [...(e.attendance||[]).filter(a=>a.status==='present').map(a=>a.memberId), ...(e.guests||[]).map(g=>g.id)]
+        .filter(id => id && !starterIds.has(id))
+        .map(id => ({ id, label: mLabel(id), info: mInfo(id) }));
+
+      const orderRows = rows.map(r => `
+        <tr>
+          <td class="order">${r.order}</td>
+          <td class="pos">${posLabel2(r.position)}</td>
+          <td class="name">${mLabel(r.memberId)}</td>
+          <td class="info">${mInfo(r.memberId)}</td>
+          ${slot.useDP ? `<td class="dp">${r.isDP?'●':''}</td>` : ''}
+        </tr>`).join('');
+
+      const fpRow = slot.useDP && fp ? `
+        <tr class="fp-row">
+          <td colspan="2" style="text-align:center;font-weight:bold;color:#92400e">FP</td>
+          <td>${mLabel(fp)}</td>
+          <td>${mInfo(fp)} ${posLabel2(fpPos)}</td>
+          <td></td>
+        </tr>` : '';
+
+      const benchHtml = bench.length ? `
+        <div class="bench">
+          <strong>ベンチ</strong>
+          <span>${bench.map(b=>b.label+(b.info?' ('+b.info+')':'')).join('　')}</span>
+        </div>` : '';
+
+      const dpHeader = slot.useDP ? '<th class="dp">DP</th>' : '';
+
+      const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">
+<title>打順表 ${teamName} vs ${opponent}</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:12px;padding:16px;color:#111}
+  h1{font-size:16px;font-weight:bold;text-align:center;margin-bottom:4px}
+  .meta{text-align:center;font-size:11px;color:#555;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;margin-bottom:12px}
+  th{background:#1e3a5f;color:white;padding:6px 8px;text-align:left;font-size:11px}
+  td{padding:5px 8px;border-bottom:1px solid #ddd;vertical-align:middle}
+  tr:nth-child(even) td{background:#f8f9fa}
+  .order{width:28px;text-align:center;font-weight:bold;color:#1e3a5f;font-size:14px}
+  .pos{width:72px;color:#374151}
+  .name{font-weight:bold;font-size:13px}
+  .info{font-size:10px;color:#6b7280}
+  .dp{width:32px;text-align:center}
+  .fp-row td{background:#fef3c7!important}
+  .bench{border:1px solid #ddd;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.8}
+  .bench strong{margin-right:8px;color:#374151}
+  @media print{body{padding:8px}button{display:none}}
+</style></head><body>
+<h1>${teamName}　打順表</h1>
+<div class="meta">vs ${opponent}　${homeAway}　${dateStr}${location?' ／ '+location:''}</div>
+<table>
+  <thead><tr><th class="order">#</th><th class="pos">ポジション</th><th class="name">氏名</th><th class="info">学年・背番号</th>${dpHeader}</tr></thead>
+  <tbody>${orderRows}${fpRow}</tbody>
+</table>
+${benchHtml}
+</body></html>`;
+
+      const w = window.open('', '_blank', 'width=600,height=800');
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      setTimeout(() => { w.print(); }, 400);
+    }
+
     function startEditGuest(g) {
       editingGuestId.value = g.id;
       editGuest.name = g.name;
@@ -1209,7 +1315,7 @@ const EventDetail = {
       return '📎';
     }
 
-    return { ev, tab, scoreUs, scoreThem, innings, lineup, fpMemberId, fpPosition, useDP, totalUs, totalThem, autoResult, saveScore, addInning, removeInning, swapScores, swapHomeAway, saveLineup, memberName, inningLabel, setDP, dpOrder, sortedMembers, POSITIONS, navigate, posLabel, attendance, getAttStatus, setAttStatus, saveAttendance, memberGroups, attSummary, selectedPos, FIELD_POS_LIST, simPlayerName, simAssign, playerMembers, attendingPlayerMembers, benchMembers, availableForEntry, dragFrom, onDragStart, onDragOver, onDrop, isGameType, isSocialType, hasMapLink, timeOfDayLabel, googleMapsUrl, eventTypeLabel, memberShortName, atBats, pitcherLog, abModal, pitcherModal, pitcherInningEdit, getMemberAtBats, openAbModal, setAbResult, addAbInning, saveRecord, addPitcher, savePitcher, removePitcher, inningNums, orderedLineup, AT_BAT_RESULTS, abResultColor, store, lineups, activeLineupIdx, switchLineupSlot, addLineupSlot, deleteLineupSlot, renamingIdx, renameText, startRename, confirmRename, guests, newGuestName, newGuestFullName, newGuestGrade, newGuestNumber, addGuest, removeGuest, editingGuestId, editGuest, startEditGuest, saveEditGuest, cancelEditGuest, guestMembers, isSubstituted, canReEnter, doReEntry, clearReEntry,
+    return { ev, tab, scoreUs, scoreThem, innings, lineup, fpMemberId, fpPosition, useDP, totalUs, totalThem, autoResult, saveScore, addInning, removeInning, swapScores, swapHomeAway, saveLineup, memberName, inningLabel, setDP, dpOrder, sortedMembers, POSITIONS, navigate, posLabel, attendance, getAttStatus, setAttStatus, saveAttendance, memberGroups, attSummary, selectedPos, FIELD_POS_LIST, simPlayerName, simAssign, playerMembers, attendingPlayerMembers, benchMembers, availableForEntry, dragFrom, onDragStart, onDragOver, onDrop, isGameType, isSocialType, hasMapLink, timeOfDayLabel, googleMapsUrl, eventTypeLabel, memberShortName, atBats, pitcherLog, abModal, pitcherModal, pitcherInningEdit, getMemberAtBats, openAbModal, setAbResult, addAbInning, saveRecord, addPitcher, savePitcher, removePitcher, inningNums, orderedLineup, AT_BAT_RESULTS, abResultColor, store, lineups, activeLineupIdx, switchLineupSlot, addLineupSlot, deleteLineupSlot, renamingIdx, renameText, startRename, confirmRename, printLineup, guests, newGuestName, newGuestFullName, newGuestGrade, newGuestNumber, addGuest, removeGuest, editingGuestId, editGuest, startEditGuest, saveEditGuest, cancelEditGuest, guestMembers, isSubstituted, canReEnter, doReEntry, clearReEntry,
       opponentAtBats, oppAbModal, recordSubTab, openOppAbModal, setOppAbResult, getOppAb, oppInningOrders, oppInningOuts, OUT_RESULTS,
       gameStartTime, timerRunning, timerElapsed, timerDisplay, timerOver50, timerOver45, startTimer, pauseTimer, resetTimer,
       attachments, uploadProgress, uploadError, handleFileSelect, deleteAttachment, formatFileSize, fileIcon };
@@ -1598,10 +1704,15 @@ const EventDetail = {
         </div>
       </div>
 
-      <!-- オーダー保存 -->
-      <button @click="saveLineup" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700">
-        オーダーを保存
-      </button>
+      <!-- オーダー保存 & PDF出力 -->
+      <div class="flex gap-2">
+        <button @click="saveLineup" class="flex-1 bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700">
+          オーダーを保存
+        </button>
+        <button @click="printLineup" class="px-4 py-3 bg-gray-700 text-white rounded-xl font-semibold hover:bg-gray-600 flex items-center gap-1.5">
+          🖨️ PDF
+        </button>
+      </div>
 
       <!-- ポジション選択パネル -->
       <div v-if="selectedPos" class="fixed inset-x-4 bottom-20 bg-white rounded-2xl shadow-2xl border p-4 z-50">
