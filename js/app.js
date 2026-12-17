@@ -711,8 +711,9 @@ const EventDetail = {
     const renameText = ref('');
 
     // 助っ人
-    const guests = ref([]); // [{id, name, grade, number}]
+    const guests = ref([]); // [{id, name, fullName, grade, number}]
     const newGuestName = ref('');
+    const newGuestFullName = ref('');
     const newGuestGrade = ref('');
     const newGuestNumber = ref('');
 
@@ -862,10 +863,12 @@ const EventDetail = {
     function addGuest() {
       const name = newGuestName.value.trim();
       if (!name) return;
+      const fullName = newGuestFullName.value.trim() || '';
       const grade = newGuestGrade.value ? Number(newGuestGrade.value) : null;
       const number = newGuestNumber.value.trim() || '';
-      guests.value.push({ id: 'guest_' + Date.now(), name, grade, number });
+      guests.value.push({ id: 'guest_' + Date.now(), name, fullName, grade, number });
       newGuestName.value = '';
+      newGuestFullName.value = '';
       newGuestGrade.value = '';
       newGuestNumber.value = '';
       store.updateEvent(props.eventId, { guests: JSON.parse(JSON.stringify(guests.value)) });
@@ -1186,7 +1189,7 @@ const EventDetail = {
       return '📎';
     }
 
-    return { ev, tab, scoreUs, scoreThem, innings, lineup, fpMemberId, fpPosition, useDP, totalUs, totalThem, autoResult, saveScore, addInning, removeInning, swapScores, swapHomeAway, saveLineup, memberName, inningLabel, setDP, dpOrder, sortedMembers, POSITIONS, navigate, posLabel, attendance, getAttStatus, setAttStatus, saveAttendance, memberGroups, attSummary, selectedPos, FIELD_POS_LIST, simPlayerName, simAssign, playerMembers, attendingPlayerMembers, benchMembers, availableForEntry, dragFrom, onDragStart, onDragOver, onDrop, isGameType, isSocialType, hasMapLink, timeOfDayLabel, googleMapsUrl, eventTypeLabel, memberShortName, atBats, pitcherLog, abModal, pitcherModal, pitcherInningEdit, getMemberAtBats, openAbModal, setAbResult, addAbInning, saveRecord, addPitcher, savePitcher, removePitcher, inningNums, orderedLineup, AT_BAT_RESULTS, abResultColor, store, lineups, activeLineupIdx, switchLineupSlot, addLineupSlot, deleteLineupSlot, renamingIdx, renameText, startRename, confirmRename, guests, newGuestName, newGuestGrade, newGuestNumber, addGuest, removeGuest, guestMembers, isSubstituted, canReEnter, doReEntry, clearReEntry,
+    return { ev, tab, scoreUs, scoreThem, innings, lineup, fpMemberId, fpPosition, useDP, totalUs, totalThem, autoResult, saveScore, addInning, removeInning, swapScores, swapHomeAway, saveLineup, memberName, inningLabel, setDP, dpOrder, sortedMembers, POSITIONS, navigate, posLabel, attendance, getAttStatus, setAttStatus, saveAttendance, memberGroups, attSummary, selectedPos, FIELD_POS_LIST, simPlayerName, simAssign, playerMembers, attendingPlayerMembers, benchMembers, availableForEntry, dragFrom, onDragStart, onDragOver, onDrop, isGameType, isSocialType, hasMapLink, timeOfDayLabel, googleMapsUrl, eventTypeLabel, memberShortName, atBats, pitcherLog, abModal, pitcherModal, pitcherInningEdit, getMemberAtBats, openAbModal, setAbResult, addAbInning, saveRecord, addPitcher, savePitcher, removePitcher, inningNums, orderedLineup, AT_BAT_RESULTS, abResultColor, store, lineups, activeLineupIdx, switchLineupSlot, addLineupSlot, deleteLineupSlot, renamingIdx, renameText, startRename, confirmRename, guests, newGuestName, newGuestFullName, newGuestGrade, newGuestNumber, addGuest, removeGuest, guestMembers, isSubstituted, canReEnter, doReEntry, clearReEntry,
       opponentAtBats, oppAbModal, recordSubTab, openOppAbModal, setOppAbResult, getOppAb, oppInningOrders, oppInningOuts, OUT_RESULTS,
       gameStartTime, timerRunning, timerElapsed, timerDisplay, timerOver50, timerOver45, startTimer, pauseTimer, resetTimer,
       attachments, uploadProgress, uploadError, handleFileSelect, deleteAttachment, formatFileSize, fileIcon };
@@ -1676,13 +1679,15 @@ const EventDetail = {
         <div v-for="g in guests" :key="g.id" class="flex items-center justify-between py-2 border-b last:border-0">
           <span class="text-sm font-medium flex items-center gap-2">
             <span class="text-xs bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded font-semibold">助</span>
-            {{ g.name }}
+            {{ g.name }}<span v-if="g.fullName" class="text-gray-500 ml-1">（{{ g.fullName }}）</span>
             <span v-if="g.grade || g.number" class="text-xs text-gray-400">({{ g.grade ? g.grade + '年' : '' }}{{ g.number ? ' #' + g.number : '' }})</span>
           </span>
           <button @click="removeGuest(g.id)" class="text-xs text-red-400 hover:text-red-600 px-2 py-1">削除</button>
         </div>
         <div class="mt-3 space-y-2">
-          <input v-model="newGuestName" placeholder="名前（必須）"
+          <input v-model="newGuestName" placeholder="名前・ニックネーム（必須）"
+                 class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          <input v-model="newGuestFullName" placeholder="フルネーム（任意）"
                  class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
           <div class="flex gap-2">
             <select v-model="newGuestGrade" class="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
