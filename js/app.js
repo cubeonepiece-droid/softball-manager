@@ -917,8 +917,10 @@ const EventDetail = {
       const starterIds = new Set(rows.map(r=>r.memberId).filter(Boolean));
       if (fp) starterIds.add(fp);
 
-      // 全選手メンバー + ゲスト からスターターを除いたものをベンチとする
-      const allPlayerIds = store.members.filter(m=>(m.type||'player')==='player').map(m=>m.id);
+      // 欠席者IDセット
+      const absentIds = new Set((e.attendance||[]).filter(a=>a.status==='absent').map(a=>a.memberId));
+      // 全選手メンバー（欠席除く）+ ゲスト からスターターを除いたものをベンチとする
+      const allPlayerIds = store.members.filter(m=>(m.type||'player')==='player' && !absentIds.has(m.id)).map(m=>m.id);
       const benchIds = [
         ...allPlayerIds,
         ...(e.guests||[]).map(g=>g.id)
