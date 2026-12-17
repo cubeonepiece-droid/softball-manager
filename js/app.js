@@ -716,6 +716,8 @@ const EventDetail = {
     const newGuestFullName = ref('');
     const newGuestGrade = ref('');
     const newGuestNumber = ref('');
+    const editingGuestId = ref(null);
+    const editGuest = Vue.reactive({ name: '', fullName: '', grade: '', number: '' });
 
     function makeLineupSlot(name) {
       return { id: Date.now().toString(36) + Math.random().toString(36).slice(2), name, lineup: Array.from({ length: 9 }, (_, i) => ({ order: i+1, memberId: '', position: '', isDP: false, starterId: '', reEntryUsed: false })), fpMemberId: '', fpPosition: '', useDP: false };
@@ -860,6 +862,24 @@ const EventDetail = {
       const m = store.getMember(id);
       return memberShortName(m);
     }
+    function startEditGuest(g) {
+      editingGuestId.value = g.id;
+      editGuest.name = g.name;
+      editGuest.fullName = g.fullName || '';
+      editGuest.grade = g.grade || '';
+      editGuest.number = g.number || '';
+    }
+    function saveEditGuest() {
+      const name = editGuest.name.trim();
+      if (!name) return;
+      const idx = guests.value.findIndex(g => g.id === editingGuestId.value);
+      if (idx === -1) return;
+      guests.value[idx] = { ...guests.value[idx], name, fullName: editGuest.fullName.trim(), grade: editGuest.grade ? Number(editGuest.grade) : null, number: editGuest.number.trim() };
+      editingGuestId.value = null;
+      store.updateEvent(props.eventId, { guests: JSON.parse(JSON.stringify(guests.value)) });
+    }
+    function cancelEditGuest() { editingGuestId.value = null; }
+
     function addGuest() {
       const name = newGuestName.value.trim();
       if (!name) return;
@@ -1189,7 +1209,7 @@ const EventDetail = {
       return '📎';
     }
 
-    return { ev, tab, scoreUs, scoreThem, innings, lineup, fpMemberId, fpPosition, useDP, totalUs, totalThem, autoResult, saveScore, addInning, removeInning, swapScores, swapHomeAway, saveLineup, memberName, inningLabel, setDP, dpOrder, sortedMembers, POSITIONS, navigate, posLabel, attendance, getAttStatus, setAttStatus, saveAttendance, memberGroups, attSummary, selectedPos, FIELD_POS_LIST, simPlayerName, simAssign, playerMembers, attendingPlayerMembers, benchMembers, availableForEntry, dragFrom, onDragStart, onDragOver, onDrop, isGameType, isSocialType, hasMapLink, timeOfDayLabel, googleMapsUrl, eventTypeLabel, memberShortName, atBats, pitcherLog, abModal, pitcherModal, pitcherInningEdit, getMemberAtBats, openAbModal, setAbResult, addAbInning, saveRecord, addPitcher, savePitcher, removePitcher, inningNums, orderedLineup, AT_BAT_RESULTS, abResultColor, store, lineups, activeLineupIdx, switchLineupSlot, addLineupSlot, deleteLineupSlot, renamingIdx, renameText, startRename, confirmRename, guests, newGuestName, newGuestFullName, newGuestGrade, newGuestNumber, addGuest, removeGuest, guestMembers, isSubstituted, canReEnter, doReEntry, clearReEntry,
+    return { ev, tab, scoreUs, scoreThem, innings, lineup, fpMemberId, fpPosition, useDP, totalUs, totalThem, autoResult, saveScore, addInning, removeInning, swapScores, swapHomeAway, saveLineup, memberName, inningLabel, setDP, dpOrder, sortedMembers, POSITIONS, navigate, posLabel, attendance, getAttStatus, setAttStatus, saveAttendance, memberGroups, attSummary, selectedPos, FIELD_POS_LIST, simPlayerName, simAssign, playerMembers, attendingPlayerMembers, benchMembers, availableForEntry, dragFrom, onDragStart, onDragOver, onDrop, isGameType, isSocialType, hasMapLink, timeOfDayLabel, googleMapsUrl, eventTypeLabel, memberShortName, atBats, pitcherLog, abModal, pitcherModal, pitcherInningEdit, getMemberAtBats, openAbModal, setAbResult, addAbInning, saveRecord, addPitcher, savePitcher, removePitcher, inningNums, orderedLineup, AT_BAT_RESULTS, abResultColor, store, lineups, activeLineupIdx, switchLineupSlot, addLineupSlot, deleteLineupSlot, renamingIdx, renameText, startRename, confirmRename, guests, newGuestName, newGuestFullName, newGuestGrade, newGuestNumber, addGuest, removeGuest, editingGuestId, editGuest, startEditGuest, saveEditGuest, cancelEditGuest, guestMembers, isSubstituted, canReEnter, doReEntry, clearReEntry,
       opponentAtBats, oppAbModal, recordSubTab, openOppAbModal, setOppAbResult, getOppAb, oppInningOrders, oppInningOuts, OUT_RESULTS,
       gameStartTime, timerRunning, timerElapsed, timerDisplay, timerOver50, timerOver45, startTimer, pauseTimer, resetTimer,
       attachments, uploadProgress, uploadError, handleFileSelect, deleteAttachment, formatFileSize, fileIcon };
@@ -1676,13 +1696,38 @@ const EventDetail = {
       <div class="bg-white rounded-2xl shadow p-4 mt-4">
         <h3 class="text-sm font-semibold text-gray-700 mb-3">🤝 助っ人</h3>
         <div v-if="guests.length === 0" class="text-xs text-gray-400 mb-3">助っ人はいません</div>
-        <div v-for="g in guests" :key="g.id" class="flex items-center justify-between py-2 border-b last:border-0">
-          <span class="text-sm font-medium flex items-center gap-2">
-            <span class="text-xs bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded font-semibold">助</span>
-            {{ g.name }}<span v-if="g.fullName" class="text-gray-500 ml-1">（{{ g.fullName }}）</span>
-            <span v-if="g.grade || g.number" class="text-xs text-gray-400">({{ g.grade ? g.grade + '年' : '' }}{{ g.number ? ' #' + g.number : '' }})</span>
-          </span>
-          <button @click="removeGuest(g.id)" class="text-xs text-red-400 hover:text-red-600 px-2 py-1">削除</button>
+        <div v-for="g in guests" :key="g.id" class="py-2 border-b last:border-0">
+          <!-- 通常表示 -->
+          <div v-if="editingGuestId !== g.id" class="flex items-center justify-between">
+            <span class="text-sm font-medium flex items-center gap-2">
+              <span class="text-xs bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded font-semibold">助</span>
+              {{ g.name }}<span v-if="g.fullName" class="text-gray-500 ml-1">（{{ g.fullName }}）</span>
+              <span v-if="g.grade || g.number" class="text-xs text-gray-400">({{ g.grade ? g.grade + '年' : '' }}{{ g.number ? ' #' + g.number : '' }})</span>
+            </span>
+            <div class="flex gap-1">
+              <button @click="startEditGuest(g)" class="text-xs text-indigo-400 hover:text-indigo-600 px-2 py-1">編集</button>
+              <button @click="removeGuest(g.id)" class="text-xs text-red-400 hover:text-red-600 px-2 py-1">削除</button>
+            </div>
+          </div>
+          <!-- 編集フォーム -->
+          <div v-else class="space-y-2 mt-1">
+            <input v-model="editGuest.name" placeholder="名前・ニックネーム（必須）"
+                   class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <input v-model="editGuest.fullName" placeholder="フルネーム（任意）"
+                   class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <div class="flex gap-2">
+              <select v-model="editGuest.grade" class="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                <option value="">学年（任意）</option>
+                <option v-for="gr in [1,2,3,4,5,6]" :key="gr" :value="gr">{{ gr }}年生</option>
+              </select>
+              <input v-model="editGuest.number" placeholder="#番号" maxlength="3"
+                     class="w-24 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            </div>
+            <div class="flex gap-2">
+              <button @click="saveEditGuest" class="flex-1 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">保存</button>
+              <button @click="cancelEditGuest" class="flex-1 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">キャンセル</button>
+            </div>
+          </div>
         </div>
         <div class="mt-3 space-y-2">
           <input v-model="newGuestName" placeholder="名前・ニックネーム（必須）"
