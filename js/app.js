@@ -959,7 +959,11 @@ const EventDetail = {
       const benchHtml = bench.length ? `
         <div class="bench">
           <strong>ベンチ</strong>
-          <span>${bench.map(b=>b.label+(b.info?' ('+b.info+')':'')).join('　')}</span>
+          <span>${bench.map(b=>{
+            const short = mShort(b.id), full = mFull(b.id);
+            const nameStr = (short && full && short!==full) ? short+'（'+full+'）' : (full||short||'―');
+            return nameStr + (b.info ? ' '+b.info : '');
+          }).join('　　')}</span>
         </div>` : '';
 
       const dpHeader = slot.useDP ? '<th class="dp">DP</th>' : '';
